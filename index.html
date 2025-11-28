@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>心迹 Emolog</title>
+    <style>
+        :root {
+            --bg-color: #f7f7f5; /* 米白色背景 */
+            --card-bg: #ffffff;
+            --text-main: #333;
+            --text-sub: #888;
+            /* 心情颜色定义 */
+            --mood-happy: #ffb347;  /* 开心-橙 */
+            --mood-sad: #89cff0;    /* 难过-蓝 */
+            --mood-calm: #77dd77;   /* 平静-绿 */
+            --mood-angry: #ff6961;  /* 生气-红 */
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: -apple-system, "PingFang SC", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            padding-bottom: 100px; /* 底部留白给按钮 */
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            font-weight: 300;
+            letter-spacing: 2px;
+            font-size: 1.4rem;
+            color: #444;
+        }
+
+        /* 底部悬浮按钮 */
+        .fab-btn {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 60px;
+            background: #333;
+            border-radius: 50%;
+            color: #fff;
+            font-size: 30px;
+            border: none;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            cursor: pointer;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 录入弹窗 (默认隐藏) */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 200;
+            backdrop-filter: blur(5px);
+        }
+        
+        .modal-content {
+            background: #fff;
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            border-radius: 20px 20px 0 0;
+            padding: 20px;
+            box-sizing: border-box;
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        /* 表单样式 */
+        .upload-area {
+            background: #f0f0f0;
+            height: 150px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #999;
+            margin-bottom: 15px;
+            background-size: cover;
+            background-position: center;
+            border: 2px dashed #ddd;
+        }
+
+        .mood-selector {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+        }
+
+        .mood-option {
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            border: 3px solid transparent;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .mood-option.selected { transform: scale(1.2); box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+
+        textarea {
+            width: 100%;
+            height: 80px;
+            border: 1px solid #eee;
+            border-radius: 8px;
+            padding: 10px;
+            box-sizing: border-box;
+            font-size: 16px;
+            resize: none;
+            margin-bottom: 20px;
+        }
+
+        .action-bar {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        .btn-cancel { background: #f0f0f0; color: #666; }
+        .btn-save { background: #333; color: #fff; }
+
+        /* 照片列表展示 - 翻转特效核心 */
+        .gallery {
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        .card-container {
+            perspective: 1000px;
+            width: 100%;
+            height: 350px; /* 照片卡片高度 */
+            cursor: pointer;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.8s;
+            transform-style: preserve-3d;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+            border-radius: 12px;
+        }
+
+        /* 点击翻转类 */
+        .card-container.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden; /* Safari */
+            backface-visibility: hidden;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #fff;
+        }
+
+        /* 正面：照片 */
+        .card-front img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        /* 心情色条标记 */
+        .mood-tag {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            box-shadow: 0 0 0 2px rgba(255,255,255,0.8);
+        }
+
+        .click-hint {
+            position: absolute;
+            bottom: 10px;
+            right: 15px;
+            color: rgba(255,255,255,0.7);
+            font-size: 12px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+        }
+
+        /* 背面：日记 */
+        .card-back {
+            transform: rotateY(180deg);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 30px;
+            box-sizing: border-box;
+            background-image: radial-gradient(#e0e0e0 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .date-display {
+            font-size: 0.85rem;
+            color: #999;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .diary-content {
+            font-family: "Georgia", serif;
+            font-style: italic;
+            font-size: 1.1rem;
+            line-height: 1.6;
+            color: #444;
+            max-width: 100%;
+            overflow-y: auto;
+        }
+
+        .mood-indicator-back {
+            margin-top: 20px;
+            font-size: 12px;
+            color: #999;
+        }
+        
+        .empty-state {
+            text-align: center;
+            color: #bbb;
+            margin-top: 100px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Emolog 心迹</h1>
+    </header>
+
+    <div class="gallery" id="gallery">
+        <div class="empty-state">还没有记录，点击下方 "+" 开始</div>
+    </div>
+
+    <button class="fab-btn" onclick="openModal()">+</button>
+
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <h3 style="margin-top:0">记录此刻</h3>
+            
+            <input type="file" id="fileInput" accept="image/*" onchange="previewImage(this)" style="display:none">
+            <div class="upload-area" onclick="document.getElementById('fileInput').click()" id="uploadPreview">
+                点击上传 / 拍照
+            </div>
+
+            <div class="mood-selector">
+                <div class="mood-option" style="background:var(--mood-happy)" onclick="selectMood('happy', this)" title="开心"></div>
+                <div class="mood-option" style="background:var(--mood-calm)" onclick="selectMood('calm', this)" title="平静"></div>
+                <div class="mood-option" style="background:var(--mood-sad)" onclick="selectMood('sad', this)" title="忧郁"></div>
+                <div class="mood-option" style="background:var(--mood-angry)" onclick="selectMood('angry', this)" title="烦躁"></div>
+            </div>
+
+            <textarea id="diaryInput" placeholder="写在照片背后的话..."></textarea>
+
+            <div class="action-bar">
+                <button class="btn btn-cancel" onclick="closeModal()">取消</button>
+                <button class="btn btn-save" onclick="saveMemory()">保存回忆</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 初始化数据
+        let memories = JSON.parse(localStorage.getItem('emolog_memories')) || [];
+        let currentImageBase64 = '';
+        let currentMood = 'calm'; // 默认平静
+        const moodColors = {
+            'happy': '#ffb347',
+            'calm': '#77dd77',
+            'sad': '#89cff0',
+            'angry': '#ff6961'
+        };
+
+        // 页面加载时渲染
+        window.onload = renderGallery;
+
+        // 打开/关闭弹窗
+        function openModal() {
+            document.getElementById('modal').style.display = 'block';
+        }
+        function closeModal() {
+            document.getElementById('modal').style.display = 'none';
+            // 清空表单
+            document.getElementById('uploadPreview').style.backgroundImage = 'none';
+            document.getElementById('uploadPreview').innerText = '点击上传 / 拍照';
+            document.getElementById('diaryInput').value = '';
+            currentImageBase64 = '';
+        }
+
+        // 图片预览处理
+        function previewImage(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    currentImageBase64 = e.target.result;
+                    const preview = document.getElementById('uploadPreview');
+                    preview.style.backgroundImage = `url(${currentImageBase64})`;
+                    preview.innerText = '';
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        // 选择心情
+        function selectMood(mood, element) {
+            currentMood = mood;
+            // 移除其他选中状态
+            document.querySelectorAll('.mood-option').forEach(el => el.classList.remove('selected'));
+            element.classList.add('selected');
+        }
+
+        // 保存功能
+        function saveMemory() {
+            const text = document.getElementById('diaryInput').value;
+            if (!currentImageBase64) {
+                alert('请先上传一张照片');
+                return;
+            }
+
+            const newMemory = {
+                id: Date.now(),
+                image: currentImageBase64,
+                mood: currentMood,
+                text: text || "此刻无言...",
+                date: new Date().toLocaleDateString() + ' ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+            };
+
+            memories.unshift(newMemory); // 加到最前面
+            localStorage.setItem('emolog_memories', JSON.stringify(memories));
+            
+            renderGallery();
+            closeModal();
+        }
+
+        // 渲染列表
+        function renderGallery() {
+            const gallery = document.getElementById('gallery');
+            if (memories.length === 0) {
+                gallery.innerHTML = '<div class="empty-state">还没有记录，点击下方 "+" 开始<br><small>数据仅保存在本机浏览器中</small></div>';
+                return;
+            }
+
+            gallery.innerHTML = '';
+            memories.forEach(mem => {
+                const color = moodColors[mem.mood];
+                const card = document.createElement('div');
+                card.className = 'card-container';
+                // 点击翻转
+                card.onclick = function() {
+                    this.classList.toggle('flipped');
+                };
+
+                card.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-front">
+                            <img src="${mem.image}" loading="lazy">
+                            <div class="mood-tag" style="background:${color}"></div>
+                            <div class="click-hint">点击翻转</div>
+                        </div>
+                        <div class="card-back">
+                            <div class="date-display">${mem.date}</div>
+                            <div class="diary-content">“ ${mem.text} ”</div>
+                            <div class="mood-indicator-back" style="color:${color}">● 心情色温</div>
+                        </div>
+                    </div>
+                `;
+                gallery.appendChild(card);
+            });
+        }
+    </script>
+</body>
+</html>
